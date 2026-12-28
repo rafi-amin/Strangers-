@@ -58,6 +58,9 @@ describe('MatchPreferencesService', () => {
         maxAge: 35,
         preferredGender: ['FEMALE'],
         distance: 50,
+        preferredCountry: null,
+        voiceAvailable: true,
+        voiceOnly: false,
       },
     });
     expect(result.minAge).toBe(25);

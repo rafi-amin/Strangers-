@@ -32,6 +32,9 @@ export const matchPreferencesSchema = Joi.object({
     'number.min': 'distance must be at least 1 km',
     'number.max': 'distance must be at most 1000 km',
   }),
+  preferredCountry: Joi.string().length(2).uppercase().allow(null).optional(),
+  voiceAvailable: Joi.boolean().optional(),
+  voiceOnly: Joi.boolean().optional(),
 });
 
 export interface MatchPreferenceResponse {
@@ -41,6 +44,9 @@ export interface MatchPreferenceResponse {
   maxAge: number;
   preferredGender: string[];
   distance: number;
+  preferredCountry: string | null;
+  voiceAvailable: boolean;
+  voiceOnly: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -56,6 +62,9 @@ export class MatchPreferencesService {
       maxAge?: number;
       preferredGender?: string[];
       distance?: number;
+      preferredCountry?: string | null;
+      voiceAvailable?: boolean;
+      voiceOnly?: boolean;
     },
   ): Promise<MatchPreferenceResponse> {
     const user = await this.prisma.user.findUnique({
@@ -88,6 +97,13 @@ export class MatchPreferencesService {
             preferredGender: data.preferredGender as Gender[],
           }),
           ...(data.distance !== undefined && { distance: data.distance }),
+          ...(data.preferredCountry !== undefined && {
+            preferredCountry: data.preferredCountry,
+          }),
+          ...(data.voiceAvailable !== undefined && {
+            voiceAvailable: data.voiceAvailable,
+          }),
+          ...(data.voiceOnly !== undefined && { voiceOnly: data.voiceOnly }),
         },
       });
     } else {
@@ -98,6 +114,9 @@ export class MatchPreferencesService {
           maxAge: data.maxAge ?? 99,
           preferredGender: (data.preferredGender ?? []) as Gender[],
           distance: data.distance ?? 50,
+          preferredCountry: data.preferredCountry ?? null,
+          voiceAvailable: data.voiceAvailable ?? true,
+          voiceOnly: data.voiceOnly ?? false,
         },
       });
     }
@@ -109,6 +128,9 @@ export class MatchPreferencesService {
       maxAge: preference.maxAge,
       preferredGender: preference.preferredGender,
       distance: preference.distance,
+      preferredCountry: preference.preferredCountry,
+      voiceAvailable: preference.voiceAvailable,
+      voiceOnly: preference.voiceOnly,
       createdAt: preference.createdAt,
       updatedAt: preference.updatedAt,
     };
@@ -128,6 +150,9 @@ export class MatchPreferencesService {
       maxAge: preference.maxAge,
       preferredGender: preference.preferredGender,
       distance: preference.distance,
+      preferredCountry: preference.preferredCountry,
+      voiceAvailable: preference.voiceAvailable,
+      voiceOnly: preference.voiceOnly,
       createdAt: preference.createdAt,
       updatedAt: preference.updatedAt,
     };

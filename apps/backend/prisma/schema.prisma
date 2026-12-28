@@ -27,25 +27,39 @@ enum VerificationStatus {
   NOT_SUBMITTED
 }
 
+enum RandomMatchStatus {
+  INVITED
+  ACTIVE
+  EXPIRED
+  CANCELLED
+  DECLINED
+  COMPLETED
+}
+
 model User {
-  id                String            @id @default(uuid())
-  firebaseUid       String            @unique
-  email             String?           @unique
-  role              Role              @default(USER)
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
-  profile           Profile?
-  ageVerification   AgeVerification?
-  interests         UserInterest[]
-  matchPreference   MatchPreference?
+  id                 String            @id @default(uuid())
+  firebaseUid        String            @unique
+  email              String?           @unique
+  role               Role              @default(USER)
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  profile            Profile?
+  ageVerification    AgeVerification?
+  interests          UserInterest[]
+  matchPreference    MatchPreference?
+  randomMatches      MatchParticipant?
+  randomMatchesAsOne RandomMatch[]     @relation("randomMatchUserOne")
+  randomMatchesAsTwo RandomMatch[]     @relation("randomMatchUserTwo")
+  blocksMade         UserBlock[]       @relation("blocksMade")
+  blocksReceived     UserBlock[]       @relation("blocksReceived")
 
   @@map("users")
 }
 
 model Profile {
-  id          String    @id @default(uuid())
-  userId      String    @unique
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   displayName String
   bio         String?
   birthdate   DateTime
@@ -54,22 +68,22 @@ model Profile {
   avatarUrl   String?
   country     String?
   language    String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   @@map("profiles")
 }
 
 model AgeVerification {
-  id             String             @id @default(uuid())
-  userId         String             @unique
-  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  status         VerificationStatus @default(NOT_SUBMITTED)
-  verifiedAt     DateTime?
-  documentUrl    String?
+  id              String             @id @default(uuid())
+  userId          String             @unique
+  user            User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status          VerificationStatus @default(NOT_SUBMITTED)
+  verifiedAt      DateTime?
+  documentUrl     String?
   rejectionReason String?
-  createdAt      DateTime           @default(now())
-  updatedAt      DateTime           @updatedAt
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
 
   @@map("age_verifications")
 }
@@ -95,15 +109,62 @@ model UserInterest {
 }
 
 model MatchPreference {
-  id             String   @id @default(uuid())
-  userId         String   @unique
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  minAge         Int      @default(18)
-  maxAge         Int      @default(99)
-  preferredGender Gender[]
-  distance       Int      @default(50) // in kilometers
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id               String   @id @default(uuid())
+  userId           String   @unique
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  minAge           Int      @default(18)
+  maxAge           Int      @default(99)
+  preferredGender  Gender[]
+  distance         Int      @default(50) // in kilometers
+  preferredCountry String?
+  voiceAvailable   Boolean  @default(true)
+  voiceOnly        Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   @@map("match_preferences")
+}
+
+model RandomMatch {
+  id                  String             @id @default(uuid())
+  userOneId           String
+  userTwoId           String
+  userOne             User               @relation("randomMatchUserOne", fields: [userOneId], references: [id], onDelete: Cascade)
+  userTwo             User               @relation("randomMatchUserTwo", fields: [userTwoId], references: [id], onDelete: Cascade)
+  status              RandomMatchStatus  @default(INVITED)
+  userOneAcceptedAt   DateTime?
+  userTwoAcceptedAt   DateTime?
+  invitationExpiresAt DateTime
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+  participants        MatchParticipant[]
+
+  @@index([status, invitationExpiresAt])
+  @@index([userOneId, createdAt])
+  @@index([userTwoId, createdAt])
+  @@map("random_matches")
+}
+
+/// A row exists only while a match is invited or active. The userId primary
+/// key is the database-enforced invariant that one user has at most one.
+model MatchParticipant {
+  userId  String      @id
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  matchId String
+  match   RandomMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@index([matchId])
+  @@map("random_match_participants")
+}
+
+model UserBlock {
+  blockerId String
+  blockedId String
+  blocker   User     @relation("blocksMade", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("blocksReceived", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("user_blocks")
 }

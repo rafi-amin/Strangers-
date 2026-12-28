@@ -5,6 +5,8 @@ import Redis from 'ioredis';
 @Injectable()
 export class RedisService implements OnModuleInit, OnModuleDestroy {
   readonly client: Redis;
+  readonly publisher: Redis;
+  readonly subscriber: Redis;
 
   constructor(config: ConfigService) {
     this.client = new Redis({
@@ -12,13 +14,27 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       port: config.getOrThrow<number>('REDIS_PORT'),
       lazyConnect: true,
     });
+    this.publisher = this.client.duplicate({ lazyConnect: true });
+    this.subscriber = this.client.duplicate({ lazyConnect: true });
   }
 
   async onModuleInit(): Promise<void> {
-    await this.client.connect();
+    await Promise.all([
+      this.client.connect(),
+      this.publisher.connect(),
+      this.subscriber.connect(),
+    ]);
   }
 
   async onModuleDestroy(): Promise<void> {
-    await this.client.quit();
+    await Promise.all([
+      this.client.quit(),
+      this.publisher.quit(),
+      this.subscriber.quit(),
+    ]);
+  }
+
+  publish(channel: string, event: unknown): Promise<number> {
+    return this.publisher.publish(channel, JSON.stringify(event));
   }
 }
