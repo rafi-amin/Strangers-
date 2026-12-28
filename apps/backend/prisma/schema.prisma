@@ -52,6 +52,9 @@ model User {
   randomMatchesAsTwo RandomMatch[]     @relation("randomMatchUserTwo")
   blocksMade         UserBlock[]       @relation("blocksMade")
   blocksReceived     UserBlock[]       @relation("blocksReceived")
+  messagesSent       Message[]         @relation("messageSender")
+  messagesReceived   Message[]         @relation("messageRecipient")
+  messageReports     MessageReport[]   @relation("messageReporter")
 
   @@map("users")
 }
@@ -138,6 +141,7 @@ model RandomMatch {
   createdAt           DateTime           @default(now())
   updatedAt           DateTime           @updatedAt
   participants        MatchParticipant[]
+  messages            Message[]
 
   @@index([status, invitationExpiresAt])
   @@index([userOneId, createdAt])
@@ -167,4 +171,38 @@ model UserBlock {
   @@id([blockerId, blockedId])
   @@index([blockedId])
   @@map("user_blocks")
+}
+
+model Message {
+  id              String      @id @default(uuid())
+  matchId         String
+  match           RandomMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  senderId        String
+  sender          User        @relation("messageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipientId     String
+  recipient       User        @relation("messageRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  clientMessageId String
+  body            String
+  createdAt       DateTime    @default(now())
+  deliveredAt     DateTime?
+  readAt          DateTime?
+  expiresAt       DateTime
+
+  @@unique([matchId, senderId, clientMessageId])
+  @@index([matchId, createdAt, id])
+  @@index([expiresAt])
+  @@map("messages")
+}
+
+model MessageReport {
+  id         String   @id @default(uuid())
+  matchId    String
+  reporterId String
+  reporter   User     @relation("messageReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  messageId  String?
+  reason     String
+  createdAt  DateTime @default(now())
+
+  @@index([reporterId, createdAt])
+  @@map("message_reports")
 }

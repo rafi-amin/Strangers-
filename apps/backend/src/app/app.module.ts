@@ -8,6 +8,7 @@ import { UsersModule } from '../users/users.module';
 import { InterestsModule } from '../interests/interests.module';
 import { MatchPreferencesModule } from '../match-preferences/match-preferences.module';
 import { MatchmakingModule } from '../matchmaking/matchmaking.module';
+import { MessagingModule } from '../messaging/messaging.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { MatchmakingModule } from '../matchmaking/matchmaking.module';
     InterestsModule,
     MatchPreferencesModule,
     MatchmakingModule,
+    MessagingModule,
     HealthModule,
   ],
 })
