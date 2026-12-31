@@ -19,10 +19,7 @@ describe('MatchPreferencesService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        MatchPreferencesService,
-        { provide: PrismaService, useValue: mockPrisma },
-      ],
+      providers: [MatchPreferencesService, { provide: PrismaService, useValue: mockPrisma }],
     }).compile();
 
     service = module.get(MatchPreferencesService);
@@ -106,17 +103,17 @@ describe('MatchPreferencesService', () => {
   it('should throw BadRequestException when minAge > maxAge', async () => {
     mockPrisma.user.findUnique.mockResolvedValue({ id: 'user-id' });
 
-    await expect(
-      service.upsertPreferences('user-id', { minAge: 50, maxAge: 30 }),
-    ).rejects.toThrow('minAge must not be greater than maxAge');
+    await expect(service.upsertPreferences('user-id', { minAge: 50, maxAge: 30 })).rejects.toThrow(
+      'minAge must not be greater than maxAge',
+    );
   });
 
   it('should throw NotFoundException when user does not exist', async () => {
     mockPrisma.user.findUnique.mockResolvedValue(null);
 
-    await expect(
-      service.upsertPreferences('user-id', { minAge: 25 }),
-    ).rejects.toThrow('User not found');
+    await expect(service.upsertPreferences('user-id', { minAge: 25 })).rejects.toThrow(
+      'User not found',
+    );
   });
 
   it('should return existing preferences', async () => {
@@ -143,8 +140,6 @@ describe('MatchPreferencesService', () => {
   it('should throw NotFoundException when preferences do not exist', async () => {
     mockPrisma.matchPreference.findUnique.mockResolvedValue(null);
 
-    await expect(service.getPreferences('user-id')).rejects.toThrow(
-      'Match preferences not found',
-    );
+    await expect(service.getPreferences('user-id')).rejects.toThrow('Match preferences not found');
   });
 });

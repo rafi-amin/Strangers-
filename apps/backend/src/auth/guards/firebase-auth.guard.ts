@@ -1,4 +1,10 @@
-import { ExecutionContext, Injectable, UnauthorizedException, SetMetadata } from '@nestjs/common';
+import {
+  ExecutionContext,
+  Injectable,
+  UnauthorizedException,
+  ForbiddenException,
+  SetMetadata,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { FirebaseService } from '../../infrastructure/firebase/firebase.service';
 import { AuthService } from '../auth.service';
@@ -6,6 +12,8 @@ import { AuthService } from '../auth.service';
 export const IS_PUBLIC_KEY = 'is_public';
 
 export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);
+export const ALLOW_RESTRICTED_ACCOUNT_KEY = 'allow_restricted_account';
+export const AllowRestrictedAccount = () => SetMetadata(ALLOW_RESTRICTED_ACCOUNT_KEY, true);
 
 @Injectable()
 export class FirebaseAuthGuard {
@@ -17,6 +25,10 @@ export class FirebaseAuthGuard {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const isPublic = this.reflector.get<boolean>(IS_PUBLIC_KEY, context.getHandler());
+    const allowRestricted = this.reflector.get<boolean>(
+      ALLOW_RESTRICTED_ACCOUNT_KEY,
+      context.getHandler(),
+    );
 
     const request = context.switchToHttp().getRequest();
     const authHeader = request.headers.authorization;
@@ -42,12 +54,17 @@ export class FirebaseAuthGuard {
     }
 
     const account = await this.auth.ensureAccount(decodedToken.uid, decodedToken.email ?? null);
+    if (account.accountStatus !== 'ACTIVE' && !allowRestricted) {
+      throw new ForbiddenException(`Account is ${account.accountStatus.toLowerCase()}.`);
+    }
     request.user = {
       id: account.id,
       email: decodedToken.email,
       firebaseUid: decodedToken.uid,
       role: account.role,
       adultEligible: account.adultEligible,
+      accountStatus: account.accountStatus,
+      suspendedUntil: account.suspendedUntil,
       authTime: decodedToken.auth_time,
     };
 

@@ -263,11 +263,11 @@ class VoiceCallController extends Notifier<VoiceCallState> {
     state = state.copyWith(status: VoiceCallStatus.ended);
   }
 
-  Future<void> report(String reason) async {
+  Future<void> report(String reason, String description) async {
     final callId = state.callId;
     if (callId == null) return;
     try {
-      await _repository.report(callId, reason);
+      await _repository.report(callId, reason, description);
     } catch (error) {
       state = state.copyWith(error: '$error');
     }

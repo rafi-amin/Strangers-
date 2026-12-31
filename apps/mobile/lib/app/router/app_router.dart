@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/design_system/design_system.dart';
+import '../../features/admin/admin_dashboard_screen.dart';
 import '../../features/auth/auth_screens.dart';
 import '../../features/chat/chat_screen.dart';
 import '../../features/voice/voice_call_screen.dart';
@@ -27,6 +28,11 @@ final appRouter = GoRouter(
       name: 'voice-call',
       builder: (context, state) =>
           VoiceCallScreen(matchId: state.pathParameters['matchId']!),
+    ),
+    GoRoute(
+      path: '/admin',
+      name: 'admin',
+      builder: (context, state) => const AdminDashboardScreen(),
     ),
   ],
 );

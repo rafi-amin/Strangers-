@@ -12,7 +12,10 @@ const sendSchema = Joi.object({
 const idsSchema = Joi.object({ ids: Joi.array().items(Joi.string().uuid()).max(100).required() });
 const readSchema = Joi.object({ throughId: Joi.string().uuid().optional() });
 const reportSchema = Joi.object({
-  reason: Joi.string().trim().min(1).max(500).required(),
+  reason: Joi.string()
+    .valid('SPAM', 'HARASSMENT', 'THREATS', 'SEXUAL_CONTENT', 'SCAM', 'UNDERAGE', 'OTHER')
+    .required(),
+  description: Joi.string().trim().min(1).max(2000).required(),
   messageId: Joi.string().uuid().optional(),
 });
 
@@ -71,8 +74,15 @@ export class MessagingController {
   report(
     @Req() req: { user: { id: string } },
     @Param('matchId') matchId: string,
-    @Body(new JoiValidationPipe(reportSchema)) body: { reason: string; messageId?: string },
+    @Body(new JoiValidationPipe(reportSchema))
+    body: { reason: string; description: string; messageId?: string },
   ) {
-    return this.messaging.report(req.user.id, matchId, body.reason, body.messageId);
+    return this.messaging.report(
+      req.user.id,
+      matchId,
+      body.reason,
+      body.description,
+      body.messageId,
+    );
   }
 }

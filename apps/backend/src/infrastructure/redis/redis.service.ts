@@ -19,19 +19,11 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleInit(): Promise<void> {
-    await Promise.all([
-      this.client.connect(),
-      this.publisher.connect(),
-      this.subscriber.connect(),
-    ]);
+    await Promise.all([this.client.connect(), this.publisher.connect(), this.subscriber.connect()]);
   }
 
   async onModuleDestroy(): Promise<void> {
-    await Promise.all([
-      this.client.quit(),
-      this.publisher.quit(),
-      this.subscriber.quit(),
-    ]);
+    await Promise.all([this.client.quit(), this.publisher.quit(), this.subscriber.quit()]);
   }
 
   publish(channel: string, event: unknown): Promise<number> {

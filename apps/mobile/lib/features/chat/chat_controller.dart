@@ -174,9 +174,9 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
-  Future<void> report(String reason) async {
+  Future<void> report(String reason, String description) async {
     try {
-      await _repository.report(matchId, reason);
+      await _repository.report(matchId, reason, description);
     } catch (error) {
       state = state.copyWith(error: '$error');
     }

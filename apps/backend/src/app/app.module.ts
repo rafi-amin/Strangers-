@@ -10,6 +10,7 @@ import { MatchPreferencesModule } from '../match-preferences/match-preferences.m
 import { MatchmakingModule } from '../matchmaking/matchmaking.module';
 import { MessagingModule } from '../messaging/messaging.module';
 import { VoiceCallsModule } from '../voice-calls/voice-calls.module';
+import { ModerationModule } from '../moderation/moderation.module';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { VoiceCallsModule } from '../voice-calls/voice-calls.module';
     MatchmakingModule,
     MessagingModule,
     VoiceCallsModule,
+    ModerationModule,
     HealthModule,
   ],
 })

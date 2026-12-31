@@ -1,9 +1,4 @@
-import {
-  ExecutionContext,
-  Injectable,
-  ForbiddenException,
-  SetMetadata,
-} from '@nestjs/common';
+import { ExecutionContext, Injectable, ForbiddenException, SetMetadata } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
 export const ROLES_KEY = 'roles';
@@ -15,10 +10,7 @@ export class RolesGuard {
   constructor(private readonly reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const requiredRoles = this.reflector.get<string[]>(
-      ROLES_KEY,
-      context.getHandler(),
-    );
+    const requiredRoles = this.reflector.get<string[]>(ROLES_KEY, context.getHandler());
     if (!requiredRoles) {
       return true;
     }

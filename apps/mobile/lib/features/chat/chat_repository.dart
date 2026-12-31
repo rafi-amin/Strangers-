@@ -60,7 +60,12 @@ abstract interface class ChatRepository {
   Future<void> typing(String matchId, bool value);
   Future<void> leave(String matchId);
   Future<void> block(String matchId);
-  Future<void> report(String matchId, String reason, {String? messageId});
+  Future<void> report(
+    String matchId,
+    String reason,
+    String description, {
+    String? messageId,
+  });
   Future<void> close();
 }
 
@@ -191,11 +196,16 @@ class FirebaseChatRepository implements ChatRepository {
       _post('/conversations/$matchId/block', const {});
 
   @override
-  Future<void> report(String matchId, String reason, {String? messageId}) =>
-      _post('/conversations/$matchId/report', {
-        'reason': reason,
-        ...?(messageId == null ? null : {'messageId': messageId}),
-      });
+  Future<void> report(
+    String matchId,
+    String reason,
+    String description, {
+    String? messageId,
+  }) => _post('/conversations/$matchId/report', {
+    'reason': reason,
+    'description': description,
+    ...?(messageId == null ? null : {'messageId': messageId}),
+  });
 
   Future<void> _post(String path, Map<String, Object?> body) async {
     final response = await client.post(

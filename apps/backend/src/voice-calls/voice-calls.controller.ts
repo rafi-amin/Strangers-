@@ -5,7 +5,12 @@ import { FirebaseAuthGuard } from '../auth/guards/firebase-auth.guard';
 import { JoiValidationPipe } from '../common/pipes/joi-validation.pipe';
 import { VoiceCallsService } from './voice-calls.service';
 
-const reportSchema = Joi.object({ reason: Joi.string().trim().min(1).max(500).required() });
+const reportSchema = Joi.object({
+  reason: Joi.string()
+    .valid('SPAM', 'HARASSMENT', 'THREATS', 'SEXUAL_CONTENT', 'SCAM', 'UNDERAGE', 'OTHER')
+    .required(),
+  description: Joi.string().trim().min(1).max(2000).required(),
+});
 
 @Controller('voice-calls')
 @UseGuards(FirebaseAuthGuard, AdultEligibilityGuard)
@@ -41,9 +46,9 @@ export class VoiceCallsController {
   report(
     @Req() req: { user: { id: string } },
     @Param('callId') callId: string,
-    @Body(new JoiValidationPipe(reportSchema)) body: { reason: string },
+    @Body(new JoiValidationPipe(reportSchema)) body: { reason: string; description: string },
   ) {
-    return this.calls.report(req.user.id, callId, body.reason);
+    return this.calls.report(req.user.id, callId, body.reason, body.description);
   }
 
   @Post(':callId/block')

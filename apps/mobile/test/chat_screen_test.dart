@@ -62,7 +62,8 @@ class _FakeChatRepository implements ChatRepository {
   @override
   Future<void> report(
     String matchId,
-    String reason, {
+    String reason,
+    String description, {
     String? messageId,
   }) async {}
   @override

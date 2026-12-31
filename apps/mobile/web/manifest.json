@@ -1,0 +1,9 @@
+{
+  "name": "Strangers+ Admin",
+  "short_name": "Strangers+",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#111015",
+  "theme_color": "#111015",
+  "description": "Strangers+ administration dashboard"
+}

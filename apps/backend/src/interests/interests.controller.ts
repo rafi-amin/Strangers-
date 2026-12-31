@@ -1,11 +1,4 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  UseGuards,
-  Req,
-} from '@nestjs/common';
+import { Controller, Get, Post, Body, UseGuards, Req } from '@nestjs/common';
 import { InterestsService } from './interests.service';
 import { FirebaseAuthGuard } from '../auth/guards/firebase-auth.guard';
 import { JoiValidationPipe } from '../common/pipes/joi-validation.pipe';

@@ -24,10 +24,7 @@ describe('InterestsService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        InterestsService,
-        { provide: PrismaService, useValue: mockPrisma },
-      ],
+      providers: [InterestsService, { provide: PrismaService, useValue: mockPrisma }],
     }).compile();
 
     service = module.get(InterestsService);
@@ -63,9 +60,7 @@ describe('InterestsService', () => {
       name: 'hiking',
     });
 
-    await expect(service.createInterest('hiking')).rejects.toThrow(
-      'Interest already exists',
-    );
+    await expect(service.createInterest('hiking')).rejects.toThrow('Interest already exists');
   });
 
   it('should return all interests ordered by name', async () => {
@@ -85,17 +80,11 @@ describe('InterestsService', () => {
 
   it('should set user interests and replace existing ones', async () => {
     mockPrisma.user.findUnique.mockResolvedValue({ id: 'user-id' });
-    mockPrisma.interest.findMany.mockResolvedValue([
-      { id: 'interest-1' },
-      { id: 'interest-2' },
-    ]);
+    mockPrisma.interest.findMany.mockResolvedValue([{ id: 'interest-1' }, { id: 'interest-2' }]);
     mockPrisma.userInterest.deleteMany.mockResolvedValue({ count: 1 });
     mockPrisma.userInterest.createMany.mockResolvedValue({ count: 2 });
 
-    const result = await service.setUserInterests('user-id', [
-      'interest-1',
-      'interest-2',
-    ]);
+    const result = await service.setUserInterests('user-id', ['interest-1', 'interest-2']);
 
     expect(mockPrisma.userInterest.deleteMany).toHaveBeenCalledWith({
       where: { userId: 'user-id' },
@@ -115,18 +104,18 @@ describe('InterestsService', () => {
   it('should throw NotFoundException when user does not exist', async () => {
     mockPrisma.user.findUnique.mockResolvedValue(null);
 
-    await expect(
-      service.setUserInterests('user-id', ['interest-1']),
-    ).rejects.toThrow('User not found');
+    await expect(service.setUserInterests('user-id', ['interest-1'])).rejects.toThrow(
+      'User not found',
+    );
   });
 
   it('should throw NotFoundException when an interest ID is invalid', async () => {
     mockPrisma.user.findUnique.mockResolvedValue({ id: 'user-id' });
     mockPrisma.interest.findMany.mockResolvedValue([{ id: 'interest-1' }]);
 
-    await expect(
-      service.setUserInterests('user-id', ['interest-1', 'interest-2']),
-    ).rejects.toThrow('One or more interests not found');
+    await expect(service.setUserInterests('user-id', ['interest-1', 'interest-2'])).rejects.toThrow(
+      'One or more interests not found',
+    );
   });
 
   it('should return user interests', async () => {

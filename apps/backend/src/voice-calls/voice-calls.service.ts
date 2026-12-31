@@ -3,8 +3,6 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
-  HttpException,
-  HttpStatus,
   Injectable,
   NotFoundException,
   OnModuleDestroy,
@@ -16,6 +14,8 @@ import { Prisma, VoiceCallStatus } from '@prisma/client';
 import { AccessToken, RoomServiceClient, TrackSource } from 'livekit-server-sdk';
 import { PrismaService } from '../infrastructure/prisma/prisma.service';
 import { RedisService } from '../infrastructure/redis/redis.service';
+import { AbuseRateLimitService } from '../moderation/abuse-rate-limit.service';
+import { SafetyService } from '../moderation/safety.service';
 
 const EVENT_CHANNEL = 'voice-call:events';
 const INVITE_MS = 30_000;
@@ -35,6 +35,8 @@ export class VoiceCallsService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
     private readonly config: ConfigService,
+    private readonly limits: AbuseRateLimitService,
+    private readonly safety: SafetyService,
   ) {}
 
   onModuleInit() {
@@ -67,15 +69,7 @@ export class VoiceCallsService implements OnModuleInit, OnModuleDestroy {
     this.liveKitConfig();
     return this.withLock(matchId, async () => {
       const receiverId = await this.assertMatchMember(userId, matchId);
-      const rateKey = `voice-call:request-rate:${userId}`;
-      const count = await this.redis.client.incr(rateKey);
-      if (count === 1) await this.redis.client.expire(rateKey, 60);
-      if (count > 5) {
-        throw new HttpException(
-          'Too many call requests. Try again shortly.',
-          HttpStatus.TOO_MANY_REQUESTS,
-        );
-      }
+      await this.limits.consume(userId, 'voice_request');
       const stale = await this.prisma.voiceCall.findMany({
         where: {
           matchId,
@@ -213,19 +207,24 @@ export class VoiceCallsService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  async report(userId: string, callId: string, rawReason: string) {
+  async report(userId: string, callId: string, reason: string, rawDescription: string) {
     const call = await this.findCall(callId);
     await this.assertMatchMember(userId, call.matchId);
     if (call.requesterId !== userId && call.receiverId !== userId) {
       throw new ForbiddenException('You are not a participant in this call.');
     }
-    const reason = rawReason.trim();
-    if (!reason || reason.length > 500) {
-      throw new BadRequestException('Report reason must contain 1-500 characters.');
+    const description = rawDescription.trim();
+    if (!description || description.length > 2_000) {
+      throw new BadRequestException('Report description must contain 1-2000 characters.');
     }
-    const result = await this.prisma.voiceCallReport.create({
-      data: { callId, reporterId: userId, reason },
-      select: { id: true },
+    const reportedUserId = call.requesterId === userId ? call.receiverId : call.requesterId;
+    const result = await this.safety.report(userId, {
+      reportedUserId,
+      reason: reason as
+        'SPAM' | 'HARASSMENT' | 'THREATS' | 'SEXUAL_CONTENT' | 'SCAM' | 'UNDERAGE' | 'OTHER',
+      description,
+      matchId: call.matchId,
+      voiceCallId: callId,
     });
     return { reported: true, reportId: result.id };
   }

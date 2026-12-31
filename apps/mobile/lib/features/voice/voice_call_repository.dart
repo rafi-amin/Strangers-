@@ -33,7 +33,7 @@ abstract interface class VoiceCallRepository {
   Future<void> setMuted(bool muted);
   Future<void> setSpeaker(bool speaker);
   Future<void> end(String callId);
-  Future<void> report(String callId, String reason);
+  Future<void> report(String callId, String reason, String description);
   Future<void> block(String callId);
   Future<bool> openMicrophoneSettings();
   Future<void> disconnect();
@@ -234,8 +234,11 @@ class LiveKitVoiceCallRepository implements VoiceCallRepository {
   }
 
   @override
-  Future<void> report(String callId, String reason) async {
-    await _post('/voice-calls/$callId/report', {'reason': reason});
+  Future<void> report(String callId, String reason, String description) async {
+    await _post('/voice-calls/$callId/report', {
+      'reason': reason,
+      'description': description,
+    });
   }
 
   @override

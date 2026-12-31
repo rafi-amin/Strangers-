@@ -24,6 +24,7 @@ interface MessagingSocket {
 }
 interface MessagingServer {
   to(room: string): { emit(event: string, payload: unknown): void };
+  in(room: string): { disconnectSockets(close?: boolean): void };
 }
 
 const sendSchema = Joi.object({
@@ -46,7 +47,10 @@ const typingSchema = Joi.object({
 });
 const reportSchema = Joi.object({
   matchId: Joi.string().required(),
-  reason: Joi.string().trim().min(1).max(500).required(),
+  reason: Joi.string()
+    .valid('SPAM', 'HARASSMENT', 'THREATS', 'SEXUAL_CONTENT', 'SCAM', 'UNDERAGE', 'OTHER')
+    .required(),
+  description: Joi.string().trim().min(1).max(2000).required(),
   messageId: Joi.string().uuid().optional(),
 });
 
@@ -64,6 +68,18 @@ export class MessagingGateway implements OnGatewayInit, OnGatewayConnection, OnG
 
   async afterInit() {
     this.redis.subscriber.on('message', (channel, data) => {
+      if (channel === 'account:events') {
+        try {
+          const event = JSON.parse(data) as { userIds: string[]; event: string; payload: unknown };
+          for (const userId of event.userIds) {
+            this.server.to(userId).emit(event.event, event.payload);
+            this.server.in(userId).disconnectSockets(true);
+          }
+        } catch {
+          this.logger.warn('Dropped malformed account event.');
+        }
+        return;
+      }
       if (channel !== 'message:events') return;
       try {
         const event = JSON.parse(data) as { userIds: string[]; event: string; payload: unknown };
@@ -72,7 +88,7 @@ export class MessagingGateway implements OnGatewayInit, OnGatewayConnection, OnG
         this.logger.warn('Dropped malformed messaging event.');
       }
     });
-    await this.redis.subscriber.subscribe('message:events');
+    await this.redis.subscriber.subscribe('message:events', 'account:events');
   }
 
   async handleConnection(client: MessagingSocket) {
@@ -82,7 +98,11 @@ export class MessagingGateway implements OnGatewayInit, OnGatewayConnection, OnG
       if (!token) throw new Error('Missing Firebase token.');
       const decoded = await this.firebase.verifyIdToken(token);
       const account = await this.auth.ensureAccount(decoded.uid, decoded.email ?? null);
-      if (!account.adultEligible || !account.onboardingComplete)
+      if (
+        account.accountStatus !== 'ACTIVE' ||
+        !account.adultEligible ||
+        !account.onboardingComplete
+      )
         throw new Error('Ineligible account.');
       client.data.userId = account.id;
       await client.join(account.id);
@@ -151,11 +171,19 @@ export class MessagingGateway implements OnGatewayInit, OnGatewayConnection, OnG
 
   @SubscribeMessage('conversation:report')
   report(@ConnectedSocket() client: MessagingSocket, @MessageBody() body: unknown) {
-    const data = this.validate<{ matchId: string; reason: string; messageId?: string }>(
-      reportSchema,
-      body,
+    const data = this.validate<{
+      matchId: string;
+      reason: string;
+      description: string;
+      messageId?: string;
+    }>(reportSchema, body);
+    return this.messaging.report(
+      this.userId(client),
+      data.matchId,
+      data.reason,
+      data.description,
+      data.messageId,
     );
-    return this.messaging.report(this.userId(client), data.matchId, data.reason, data.messageId);
   }
 
   private userId(client: MessagingSocket) {

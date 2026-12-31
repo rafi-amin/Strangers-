@@ -244,35 +244,70 @@ class VoiceCallScreen extends ConsumerWidget {
     String action,
   ) async {
     if (action == 'report') {
-      final reason = await showDialog<String>(
+      var reason = 'HARASSMENT';
+      final description = TextEditingController();
+      final submitted = await showDialog<bool>(
         context: context,
-        builder: (context) {
-          final input = TextEditingController();
-          return AlertDialog(
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
             title: const Text('Report user'),
-            content: TextField(
-              controller: input,
-              maxLength: 500,
-              decoration: const InputDecoration(
-                hintText: 'Tell us what happened',
-              ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: reason,
+                  decoration: const InputDecoration(labelText: 'Reason'),
+                  items: const [
+                    DropdownMenuItem(value: 'SPAM', child: Text('Spam')),
+                    DropdownMenuItem(
+                      value: 'HARASSMENT',
+                      child: Text('Harassment'),
+                    ),
+                    DropdownMenuItem(value: 'THREATS', child: Text('Threats')),
+                    DropdownMenuItem(
+                      value: 'SEXUAL_CONTENT',
+                      child: Text('Sexual content'),
+                    ),
+                    DropdownMenuItem(value: 'SCAM', child: Text('Scam')),
+                    DropdownMenuItem(
+                      value: 'UNDERAGE',
+                      child: Text('Underage user'),
+                    ),
+                    DropdownMenuItem(value: 'OTHER', child: Text('Other')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setDialogState(() => reason = value);
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: description,
+                  minLines: 2,
+                  maxLines: 4,
+                  maxLength: 2000,
+                  decoration: const InputDecoration(
+                    hintText: 'Tell us what happened',
+                  ),
+                ),
+              ],
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(context),
+                onPressed: () => Navigator.pop(dialogContext, false),
                 child: const Text('Cancel'),
               ),
               FilledButton(
-                onPressed: () => Navigator.pop(context, input.text),
+                onPressed: () => Navigator.pop(dialogContext, true),
                 child: const Text('Send report'),
               ),
             ],
-          );
-        },
+          ),
+        ),
       );
-      if (reason != null && reason.trim().isNotEmpty) {
-        await controller.report(reason);
+      if (submitted == true && description.text.trim().isNotEmpty) {
+        await controller.report(reason, description.text);
       }
+      description.dispose();
       return;
     }
     final confirmed = await showDialog<bool>(

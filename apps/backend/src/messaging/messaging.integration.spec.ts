@@ -3,6 +3,8 @@ import { AdultEligibilityGuard } from '../auth/guards/adult-eligibility.guard';
 import { FirebaseAuthGuard } from '../auth/guards/firebase-auth.guard';
 import { PrismaService } from '../infrastructure/prisma/prisma.service';
 import { RedisService } from '../infrastructure/redis/redis.service';
+import { AbuseRateLimitService } from '../moderation/abuse-rate-limit.service';
+import { SafetyService } from '../moderation/safety.service';
 import { MessagingController } from './messaging.controller';
 import { MessagingService } from './messaging.service';
 
@@ -59,6 +61,7 @@ describe('Messaging controller and service integration', () => {
     client: { incr: jest.fn(async () => 1), expire: jest.fn(async () => 1) },
     publish: jest.fn(async () => 1),
   };
+  const limits = { consume: jest.fn(async () => undefined) };
 
   beforeAll(async () => {
     moduleFixture = await Test.createTestingModule({
@@ -67,6 +70,8 @@ describe('Messaging controller and service integration', () => {
         MessagingService,
         { provide: PrismaService, useValue: prisma },
         { provide: RedisService, useValue: redis },
+        { provide: AbuseRateLimitService, useValue: limits },
+        { provide: SafetyService, useValue: { block: jest.fn(), report: jest.fn() } },
       ],
     })
       .overrideGuard(FirebaseAuthGuard)
@@ -112,7 +117,7 @@ describe('Messaging controller and service integration', () => {
   });
 
   it('rate limits newly persisted messages', async () => {
-    redis.client.incr.mockResolvedValue(9);
+    limits.consume.mockRejectedValueOnce({ status: 429 });
     await expect(
       controller.send({ user: { id: 'alice' } }, 'match-1', {
         clientMessageId: 'rate-limited',

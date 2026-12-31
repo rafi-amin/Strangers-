@@ -50,7 +50,7 @@ class _FakeVoiceRepository implements VoiceCallRepository {
   @override
   Future<void> end(String callId) async {}
   @override
-  Future<void> report(String callId, String reason) async {}
+  Future<void> report(String callId, String reason, String description) async {}
   @override
   Future<void> block(String callId) async {}
   @override

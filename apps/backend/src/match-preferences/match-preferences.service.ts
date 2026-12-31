@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  NotFoundException,
-  BadRequestException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../infrastructure/prisma/prisma.service';
 import { Gender } from '@prisma/client';
 import * as Joi from 'joi';
@@ -17,15 +13,7 @@ export const matchPreferencesSchema = Joi.object({
     'number.max': 'maxAge must be at most 100',
   }),
   preferredGender: Joi.array()
-    .items(
-      Joi.string().valid(
-        'MALE',
-        'FEMALE',
-        'NON_BINARY',
-        'OTHER',
-        'PREFER_NOT_TO_SAY',
-      ),
-    )
+    .items(Joi.string().valid('MALE', 'FEMALE', 'NON_BINARY', 'OTHER', 'PREFER_NOT_TO_SAY'))
     .max(5)
     .optional(),
   distance: Joi.number().integer().min(1).max(1000).optional().messages({
@@ -74,11 +62,7 @@ export class MatchPreferencesService {
       throw new NotFoundException('User not found');
     }
 
-    if (
-      data.minAge !== undefined &&
-      data.maxAge !== undefined &&
-      data.minAge > data.maxAge
-    ) {
+    if (data.minAge !== undefined && data.maxAge !== undefined && data.minAge > data.maxAge) {
       throw new BadRequestException('minAge must not be greater than maxAge');
     }
 

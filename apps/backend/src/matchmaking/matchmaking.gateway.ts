@@ -24,6 +24,7 @@ interface MatchmakingSocket {
 
 interface MatchmakingServer {
   to(room: string): { emit(event: string, payload: unknown): void };
+  in(room: string): { disconnectSockets(close?: boolean): void };
 }
 
 @WebSocketGateway({ namespace: '/matchmaking', cors: { origin: true, credentials: true } })
@@ -40,6 +41,22 @@ export class MatchmakingGateway implements OnGatewayInit, OnGatewayConnection, O
 
   async afterInit(): Promise<void> {
     this.redis.subscriber.on('message', (channel, message) => {
+      if (channel === 'account:events') {
+        try {
+          const event = JSON.parse(message) as {
+            userIds: string[];
+            event: string;
+            payload: unknown;
+          };
+          for (const userId of event.userIds) {
+            this.server.to(userId).emit(event.event, event.payload);
+            this.server.in(userId).disconnectSockets(true);
+          }
+        } catch {
+          this.logger.warn('Dropped malformed account event.');
+        }
+        return;
+      }
       if (channel !== 'random-match:events') return;
       try {
         const event = JSON.parse(message) as {
@@ -54,7 +71,7 @@ export class MatchmakingGateway implements OnGatewayInit, OnGatewayConnection, O
         this.logger.warn('Dropped malformed matchmaking event.');
       }
     });
-    await this.redis.subscriber.subscribe('random-match:events');
+    await this.redis.subscriber.subscribe('random-match:events', 'account:events');
   }
 
   async handleConnection(client: MatchmakingSocket): Promise<void> {
@@ -64,7 +81,11 @@ export class MatchmakingGateway implements OnGatewayInit, OnGatewayConnection, O
       if (!token) throw new Error('Missing Firebase token.');
       const decoded = await this.firebase.verifyIdToken(token);
       const account = await this.auth.ensureAccount(decoded.uid, decoded.email ?? null);
-      if (!account.adultEligible || !account.onboardingComplete) {
+      if (
+        account.accountStatus !== 'ACTIVE' ||
+        !account.adultEligible ||
+        !account.onboardingComplete
+      ) {
         client.emit('auth:error', { message: 'Complete adult profile setup before matchmaking.' });
         client.disconnect(true);
         return;

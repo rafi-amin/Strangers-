@@ -1,6 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { VoiceCallStatus } from '@prisma/client';
 import { VoiceCallsService } from './voice-calls.service';
+import { AbuseRateLimitService } from '../moderation/abuse-rate-limit.service';
 
 function setup() {
   let locked = false;
@@ -77,10 +78,27 @@ function setup() {
         })[key],
     ),
   } as unknown as ConfigService;
-  return { service: new VoiceCallsService(prisma, redis, config), prisma, redis, call };
+  const limits = { consume: jest.fn(async () => undefined) } as unknown as AbuseRateLimitService;
+  const safety = { report: jest.fn(async () => ({ id: 'safety-report-1' })) } as any;
+  return {
+    service: new VoiceCallsService(prisma, redis, config, limits, safety),
+    prisma,
+    redis,
+    call,
+  };
 }
 
 describe('VoiceCallsService', () => {
+  it('sends call reports to the shared moderation queue with call evidence', async () => {
+    const { service } = setup();
+    await expect(
+      service.report('alice', 'call-1', 'THREATS', 'They threatened me'),
+    ).resolves.toEqual({
+      reported: true,
+      reportId: 'safety-report-1',
+    });
+  });
+
   it('creates a private ringing call and notifies only the matched receiver', async () => {
     const { service, prisma, redis } = setup();
     const result = await service.request('alice', 'match-1');

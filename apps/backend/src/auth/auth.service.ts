@@ -30,17 +30,30 @@ export class AuthService {
   }
 
   async ensureAccount(firebaseUid: string, email: string | null) {
-    const user = await this.prisma.user.upsert({
+    let user = await this.prisma.user.upsert({
       where: { firebaseUid },
       update: { ...(email ? { email } : {}) },
       create: { firebaseUid, email },
       include: { profile: true, interests: { select: { interestId: true } } },
     });
+    if (
+      user.accountStatus === 'SUSPENDED' &&
+      user.suspendedUntil &&
+      user.suspendedUntil <= new Date()
+    ) {
+      user = await this.prisma.user.update({
+        where: { id: user.id },
+        data: { accountStatus: 'ACTIVE', suspendedUntil: null },
+        include: { profile: true, interests: { select: { interestId: true } } },
+      });
+    }
     return {
       id: user.id,
       email: user.email,
       firebaseUid: user.firebaseUid,
       role: user.role,
+      accountStatus: user.accountStatus,
+      suspendedUntil: user.suspendedUntil,
       adultEligible: user.profile ? this.isAdult(user.profile.birthdate) : false,
       onboardingComplete: Boolean(
         user.profile?.displayName &&
@@ -63,7 +76,18 @@ export class AuthService {
 
   async deleteAccount(userId: string, firebaseUid: string) {
     await this.firebase.deleteUser(firebaseUid);
-    await this.prisma.user.delete({ where: { id: userId } });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.adminAuditLog.create({
+        data: {
+          actorId: userId,
+          action: 'ACCOUNT_DELETED',
+          targetType: 'USER',
+          targetId: userId,
+          details: { source: 'self_service' },
+        },
+      });
+      await tx.user.delete({ where: { id: userId } });
+    });
   }
 
   async getProfile(userId: string): Promise<AuthenticatedUser> {

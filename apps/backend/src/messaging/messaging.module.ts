@@ -4,9 +4,10 @@ import { InfrastructureModule } from '../infrastructure/infrastructure.module';
 import { MessagingController } from './messaging.controller';
 import { MessagingGateway } from './messaging.gateway';
 import { MessagingService } from './messaging.service';
+import { ModerationModule } from '../moderation/moderation.module';
 
 @Module({
-  imports: [AuthModule, InfrastructureModule],
+  imports: [AuthModule, InfrastructureModule, ModerationModule],
   controllers: [MessagingController],
   providers: [MessagingService, MessagingGateway],
   exports: [MessagingService],

@@ -5,17 +5,15 @@ import {
   NotFoundException,
   OnModuleDestroy,
   OnModuleInit,
-  HttpException,
-  HttpStatus,
 } from '@nestjs/common';
 import { Prisma, RandomMatchStatus } from '@prisma/client';
 import { PrismaService } from '../infrastructure/prisma/prisma.service';
 import { RedisService } from '../infrastructure/redis/redis.service';
+import { AbuseRateLimitService } from '../moderation/abuse-rate-limit.service';
+import { SafetyService } from '../moderation/safety.service';
 
 const MESSAGE_LIMIT = 2_000;
 const PAGE_SIZE = 30;
-const RATE_LIMIT = 8;
-const RATE_WINDOW_SECONDS = 10;
 const RETENTION_DAYS = 90;
 const EVENT_CHANNEL = 'message:events';
 
@@ -26,6 +24,8 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
+    private readonly limits: AbuseRateLimitService,
+    private readonly safety: SafetyService,
   ) {}
 
   onModuleInit(): void {
@@ -69,7 +69,7 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
     };
     const existing = await this.prisma.message.findUnique({ where: unique });
     if (existing) return { message: existing, duplicate: true };
-    await this.consumeRateLimit(userId);
+    await this.limits.consume(userId, 'message');
     try {
       const message = await this.prisma.message.create({
         data: {
@@ -216,48 +216,28 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
 
   async block(userId: string, matchId: string) {
     const { recipientId } = await this.assertMembership(userId, matchId);
-    await this.prisma.$transaction(async (tx) => {
-      await tx.userBlock.upsert({
-        where: { blockerId_blockedId: { blockerId: userId, blockedId: recipientId } },
-        create: { blockerId: userId, blockedId: recipientId },
-        update: {},
-      });
-      await tx.randomMatch.updateMany({
-        where: { id: matchId, status: RandomMatchStatus.ACTIVE },
-        data: { status: RandomMatchStatus.CANCELLED },
-      });
-      await tx.matchParticipant.deleteMany({ where: { matchId } });
-      await tx.voiceCall.updateMany({
-        where: { matchId, status: { in: ['RINGING', 'ACCEPTED'] } },
-        data: { status: 'ENDED', endedAt: new Date() },
-      });
-    });
-    await this.redis.publish('voice-call:events', {
-      userIds: [userId, recipientId],
-      event: 'voice:ended',
-      payload: { matchId, reason: 'blocked' },
-    });
-    await this.emit([userId, recipientId], 'conversation:left', {
-      matchId,
-      userId,
-      reason: 'blocked',
-    });
-    return { blocked: true };
+    return this.safety.block(userId, recipientId);
   }
 
-  async report(userId: string, matchId: string, reason: string, messageId?: string) {
-    await this.assertMembership(userId, matchId);
-    const cleanReason = reason.trim();
-    if (!cleanReason || cleanReason.length > 500) {
-      throw new BadRequestException('Report reason must contain 1-500 characters.');
+  async report(
+    userId: string,
+    matchId: string,
+    reason: string,
+    description: string,
+    messageId?: string,
+  ) {
+    const { recipientId } = await this.assertMembership(userId, matchId);
+    const cleanDescription = description.trim();
+    if (!cleanDescription || cleanDescription.length > 2_000) {
+      throw new BadRequestException('Report description must contain 1-2000 characters.');
     }
-    if (messageId) {
-      const message = await this.prisma.message.findFirst({ where: { id: messageId, matchId } });
-      if (!message) throw new NotFoundException('Message not found in this conversation.');
-    }
-    const report = await this.prisma.messageReport.create({
-      data: { matchId, reporterId: userId, messageId: messageId ?? null, reason: cleanReason },
-      select: { id: true, createdAt: true },
+    const report = await this.safety.report(userId, {
+      reportedUserId: recipientId,
+      reason: reason as
+        'SPAM' | 'HARASSMENT' | 'THREATS' | 'SEXUAL_CONTENT' | 'SCAM' | 'UNDERAGE' | 'OTHER',
+      description: cleanDescription,
+      matchId,
+      ...(messageId ? { messageId } : {}),
     });
     return { reported: true, reportId: report.id };
   }
@@ -285,18 +265,6 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
         ? participant.match.userTwoId
         : participant.match.userOneId;
     return { recipientId };
-  }
-
-  private async consumeRateLimit(userId: string) {
-    const key = `message:rate:${userId}`;
-    const count = await this.redis.client.incr(key);
-    if (count === 1) await this.redis.client.expire(key, RATE_WINDOW_SECONDS);
-    if (count > RATE_LIMIT) {
-      throw new HttpException(
-        'Message rate limit exceeded. Retry shortly.',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
   }
 
   private emit(userIds: string[], event: string, payload: unknown) {
