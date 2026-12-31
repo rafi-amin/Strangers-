@@ -96,6 +96,7 @@ function setup() {
     userBlock: { findFirst: jest.fn(async () => null) },
     randomMatch: {
       findMany: jest.fn(async () => []),
+      findUnique: jest.fn(async () => null),
       create: jest.fn(),
       update: jest.fn(),
       updateMany: jest.fn(),
@@ -106,6 +107,7 @@ function setup() {
           create: jest.fn(async () => createdMatch),
           updateMany: jest.fn(async () => ({ count: 1 })),
         },
+        voiceCall: { updateMany: jest.fn(async () => ({ count: 0 })) },
         matchParticipant: {
           createMany: jest.fn(async ({ data }: any) => {
             data.forEach((entry: any) => activeParticipants.set(entry.userId, entry.matchId));

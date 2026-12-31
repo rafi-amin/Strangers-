@@ -388,6 +388,10 @@ export class MatchmakingService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async releaseMatch(matchId: string, status: RandomMatchStatus) {
+    const matchUsers = await this.prisma.randomMatch.findUnique({
+      where: { id: matchId },
+      select: { userOneId: true, userTwoId: true },
+    });
     await this.prisma.$transaction(async (tx) => {
       await tx.randomMatch.updateMany({
         where: {
@@ -397,7 +401,18 @@ export class MatchmakingService implements OnModuleInit, OnModuleDestroy {
         data: { status },
       });
       await tx.matchParticipant.deleteMany({ where: { matchId } });
+      await tx.voiceCall.updateMany({
+        where: { matchId, status: { in: ['RINGING', 'ACCEPTED'] } },
+        data: { status: 'ENDED', endedAt: new Date() },
+      });
     });
+    if (matchUsers) {
+      await this.redis.publish('voice-call:events', {
+        userIds: [matchUsers.userOneId, matchUsers.userTwoId],
+        event: 'voice:ended',
+        payload: { matchId, reason: 'conversation_ended' },
+      });
+    }
   }
 
   async blockUser(userId: string, blockedId: string) {

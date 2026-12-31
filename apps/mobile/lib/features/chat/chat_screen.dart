@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/design_system/app_palette.dart';
 import '../../core/design_system/tokens/app_dimensions.dart';
+import '../voice/voice_call_controller.dart';
 import 'chat_controller.dart';
 import 'chat_repository.dart';
 
@@ -32,6 +34,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(chatControllerProvider(widget.matchId));
+    final callState = ref.watch(voiceCallControllerProvider(widget.matchId));
     final controller = ref.read(
       chatControllerProvider(widget.matchId).notifier,
     );
@@ -75,6 +78,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: callState.status == VoiceCallStatus.incoming
+                ? 'Answer voice call'
+                : 'Start voice call',
+            onPressed: () => context.push('/voice/${widget.matchId}'),
+            icon: Icon(
+              callState.status == VoiceCallStatus.incoming
+                  ? Icons.call_received_rounded
+                  : Icons.call_outlined,
+              color: callState.status == VoiceCallStatus.incoming
+                  ? palette.success
+                  : null,
+            ),
+          ),
           PopupMenuButton<String>(
             tooltip: 'Conversation actions',
             onSelected: (action) => _action(action, controller),
@@ -96,6 +113,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             constraints: const BoxConstraints(maxWidth: 900),
             child: Column(
               children: [
+                if (callState.status == VoiceCallStatus.incoming)
+                  MaterialBanner(
+                    content: const Text('Your match is calling.'),
+                    leading: const Icon(Icons.call_received_rounded),
+                    actions: [
+                      TextButton(
+                        onPressed: () =>
+                            context.push('/voice/${widget.matchId}'),
+                        child: const Text('Answer'),
+                      ),
+                    ],
+                  ),
                 Expanded(child: _messages(context, state, controller)),
                 if (state.typing)
                   Padding(

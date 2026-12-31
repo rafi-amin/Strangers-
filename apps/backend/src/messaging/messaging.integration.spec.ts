@@ -49,6 +49,7 @@ describe('Messaging controller and service integration', () => {
     $transaction: jest.fn(async (work: any) =>
       work({
         randomMatch: { updateMany: jest.fn(async () => ({ count: 1 })) },
+        voiceCall: { updateMany: jest.fn(async () => ({ count: 0 })) },
         matchParticipant,
         userBlock: { upsert: jest.fn() },
       }),

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/design_system/design_system.dart';
 import '../../features/auth/auth_screens.dart';
 import '../../features/chat/chat_screen.dart';
+import '../../features/voice/voice_call_screen.dart';
 
 final appRouter = GoRouter(
   routes: <RouteBase>[
@@ -18,9 +19,14 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/chat/:matchId',
       name: 'chat',
-      builder: (context, state) => ChatScreen(
-        matchId: state.pathParameters['matchId']!,
-      ),
+      builder: (context, state) =>
+          ChatScreen(matchId: state.pathParameters['matchId']!),
+    ),
+    GoRoute(
+      path: '/voice/:matchId',
+      name: 'voice-call',
+      builder: (context, state) =>
+          VoiceCallScreen(matchId: state.pathParameters['matchId']!),
     ),
   ],
 );

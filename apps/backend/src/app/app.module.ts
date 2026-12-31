@@ -9,6 +9,7 @@ import { InterestsModule } from '../interests/interests.module';
 import { MatchPreferencesModule } from '../match-preferences/match-preferences.module';
 import { MatchmakingModule } from '../matchmaking/matchmaking.module';
 import { MessagingModule } from '../messaging/messaging.module';
+import { VoiceCallsModule } from '../voice-calls/voice-calls.module';
 
 @Module({
   imports: [
@@ -16,9 +17,7 @@ import { MessagingModule } from '../messaging/messaging.module';
       isGlobal: true,
       envFilePath: ['.env', '../../.env'],
       validationSchema: Joi.object({
-        NODE_ENV: Joi.string()
-          .valid('development', 'test', 'production')
-          .default('development'),
+        NODE_ENV: Joi.string().valid('development', 'test', 'production').default('development'),
         PORT: Joi.number().port().default(3000),
         DATABASE_URL: Joi.string().required(),
         REDIS_HOST: Joi.string().default('127.0.0.1'),
@@ -42,6 +41,7 @@ import { MessagingModule } from '../messaging/messaging.module';
     MatchPreferencesModule,
     MatchmakingModule,
     MessagingModule,
+    VoiceCallsModule,
     HealthModule,
   ],
 })

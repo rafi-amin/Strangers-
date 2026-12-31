@@ -36,6 +36,14 @@ enum RandomMatchStatus {
   COMPLETED
 }
 
+enum VoiceCallStatus {
+  RINGING
+  ACCEPTED
+  REJECTED
+  ENDED
+  EXPIRED
+}
+
 model User {
   id                 String            @id @default(uuid())
   firebaseUid        String            @unique
@@ -55,6 +63,9 @@ model User {
   messagesSent       Message[]         @relation("messageSender")
   messagesReceived   Message[]         @relation("messageRecipient")
   messageReports     MessageReport[]   @relation("messageReporter")
+  voiceCallsStarted  VoiceCall[]       @relation("voiceCallRequester")
+  voiceCallsReceived VoiceCall[]       @relation("voiceCallReceiver")
+  voiceCallReports   VoiceCallReport[]
 
   @@map("users")
 }
@@ -142,6 +153,7 @@ model RandomMatch {
   updatedAt           DateTime           @updatedAt
   participants        MatchParticipant[]
   messages            Message[]
+  voiceCalls          VoiceCall[]
 
   @@index([status, invitationExpiresAt])
   @@index([userOneId, createdAt])
@@ -205,4 +217,39 @@ model MessageReport {
 
   @@index([reporterId, createdAt])
   @@map("message_reports")
+}
+
+model VoiceCall {
+  id          String            @id @default(uuid())
+  matchId     String
+  match       RandomMatch       @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  requesterId String
+  requester   User              @relation("voiceCallRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  receiverId  String
+  receiver    User              @relation("voiceCallReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  roomName    String            @unique
+  status      VoiceCallStatus   @default(RINGING)
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  endedAt     DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  reports     VoiceCallReport[]
+
+  @@index([matchId, status, createdAt])
+  @@index([status, expiresAt])
+  @@map("voice_calls")
+}
+
+model VoiceCallReport {
+  id         String    @id @default(uuid())
+  callId     String
+  call       VoiceCall @relation(fields: [callId], references: [id], onDelete: Cascade)
+  reporterId String
+  reporter   User      @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  reason     String
+  createdAt  DateTime  @default(now())
+
+  @@index([reporterId, createdAt])
+  @@map("voice_call_reports")
 }

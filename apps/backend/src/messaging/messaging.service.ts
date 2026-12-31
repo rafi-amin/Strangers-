@@ -200,6 +200,15 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
         data: { status: RandomMatchStatus.COMPLETED },
       });
       await tx.matchParticipant.deleteMany({ where: { matchId } });
+      await tx.voiceCall.updateMany({
+        where: { matchId, status: { in: ['RINGING', 'ACCEPTED'] } },
+        data: { status: 'ENDED', endedAt: new Date() },
+      });
+    });
+    await this.redis.publish('voice-call:events', {
+      userIds: [userId, recipientId],
+      event: 'voice:ended',
+      payload: { matchId, reason: 'conversation_ended' },
     });
     await this.emit([userId, recipientId], 'conversation:left', { matchId, userId });
     return { left: true };
@@ -218,6 +227,15 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
         data: { status: RandomMatchStatus.CANCELLED },
       });
       await tx.matchParticipant.deleteMany({ where: { matchId } });
+      await tx.voiceCall.updateMany({
+        where: { matchId, status: { in: ['RINGING', 'ACCEPTED'] } },
+        data: { status: 'ENDED', endedAt: new Date() },
+      });
+    });
+    await this.redis.publish('voice-call:events', {
+      userIds: [userId, recipientId],
+      event: 'voice:ended',
+      payload: { matchId, reason: 'blocked' },
     });
     await this.emit([userId, recipientId], 'conversation:left', {
       matchId,
